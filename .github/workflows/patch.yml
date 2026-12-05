@@ -3,9 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "URL langsung ke APK Fuzzy (kosongkan jika input/fuzzy.apk sudah di repo)"
+        description: "Opsional: URL langsung ke APK (kosongkan untuk pakai Release bertag apk)"
         required: false
         default: ""
+permissions:
+  contents: read
 jobs:
   patch:
     runs-on: ubuntu-latest
@@ -13,8 +15,29 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
+      - name: Buka kit zip
+        run: |
+          unzip -oq fuzzy_patch_kit.zip
+          cp -r fuzzy_patch_kit/. .
+          chmod +x patch.sh
+          mkdir -p input
       - name: Unduh apktool
         run: curl -L -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
-      - name: Ambil APK dari URL (opsional)
+      - name: APK dari URL
         if: ${{ inputs.apk_url != '' }}
-        run: c
+        run: curl -L -o input/fuzzy.apk "${{ inputs.apk_url }}"
+      - name: APK dari Release
+        if: ${{ inputs.apk_url == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download apk --pattern '*.apk' --output input/fuzzy.apk --clobber
+      - name: Patch
+        env:
+          APKTOOL_JAR: ${{ github.workspace }}/apktool.jar
+        run: ./patch.sh input/fuzzy.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DC_Version
+          path: |
+            out/DC_Version.apk
+            out/patch.jks
