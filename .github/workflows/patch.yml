@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "URL langsung APK Fuzzy 1.61.1 (kosongkan jika input/fuzzy.apk sudah ada di repo)"
+        description: "URL langsung APK Fuzzy 1.61.1"
         required: false
         default: ""
 
@@ -27,10 +27,12 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install Android build tools
-        run: |
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+        with:
+          accept-android-sdk-licenses: true
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
 
       - name: Prepare input
         env:
@@ -50,7 +52,7 @@ jobs:
           fi
 
           if ! head -c 4 input/fuzzy.apk | grep -q 'PK'; then
-            echo "File input/fuzzy.apk bukan APK/ZIP yang valid."
+            echo "File APK tidak valid."
             exit 1
           fi
 
