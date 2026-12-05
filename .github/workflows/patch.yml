@@ -4,56 +4,75 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "Direct URL APK Fuzzy (opsional)"
+        description: "URL langsung APK Fuzzy 1.61.1 (kosongkan jika input/fuzzy.apk sudah ada di repo)"
         required: false
         default: ""
+
+permissions:
+  contents: read
 
 jobs:
   patch:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Persiapkan folder
-        run: mkdir -p input
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Download APK dari URL
-        if: ${{ inputs.apk_url != '' }}
+      - name: Install Android build tools
         run: |
-          curl -fL "${{ inputs.apk_url }}" -o input/fuzzy.apk
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Periksa APK
+      - name: Prepare input
+        env:
+          APK_URL: ${{ inputs.apk_url }}
         run: |
+          mkdir -p input
+
+          if [ -n "$APK_URL" ]; then
+            curl --fail --location --retry 3 \
+              --output input/fuzzy.apk "$APK_URL"
+          fi
+
           if [ ! -s input/fuzzy.apk ]; then
-            echo "APK Fuzzy tidak ditemukan!"
-            echo "Masukkan APK ke input/fuzzy.apk atau isi apk_url."
+            echo "APK tidak ditemukan."
+            echo "Upload APK ke input/fuzzy.apk atau isi apk_url."
             exit 1
           fi
 
-          echo "APK ditemukan:"
+          if ! head -c 4 input/fuzzy.apk | grep -q 'PK'; then
+            echo "File input/fuzzy.apk bukan APK/ZIP yang valid."
+            exit 1
+          fi
+
           ls -lh input/fuzzy.apk
 
       - name: Download apktool
         run: |
-          curl -fL -o apktool.jar \
-          https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          curl --fail --location --retry 3 \
+            -o apktool.jar \
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
-      - name: Patch APK
+      - name: Run DC patch
         env:
           APKTOOL_JAR: ${{ github.workspace }}/apktool.jar
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
+          chmod +x ./patch.sh
           ./patch.sh input/fuzzy.apk
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload patched APK
+        uses: actions/upload-artifact@v4
         with:
           name: DC_Version
-          path: |
-            out/DC_Version.apk
-            out/patch.jks
+          path: out/DC_Version.apk
           if-no-files-found: error
