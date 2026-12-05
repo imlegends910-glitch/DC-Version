@@ -1,0 +1,20 @@
+name: DC_Version
+on:
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "URL langsung ke APK Fuzzy (kosongkan jika input/fuzzy.apk sudah di repo)"
+        required: false
+        default: ""
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Unduh apktool
+        run: curl -L -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+      - name: Ambil APK dari URL (opsional)
+        if: ${{ inputs.apk_url != '' }}
+        run: c
