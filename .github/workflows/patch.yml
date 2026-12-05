@@ -61,13 +61,36 @@ jobs:
             -o apktool.jar \
             https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
 
+      
       - name: Run DC patch
         env:
           APKTOOL_JAR: ${{ github.workspace }}/apktool.jar
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
-          chmod +x ./patch.sh
+          mkdir -p kit
+
+          unzip -q fuzzy_patch_kit.zip -d kit
+
+          PATCH_DIR="$(find kit -type f -name patch.sh -printf '%h\n' | head -n 1)"
+
+          if [ -z "$PATCH_DIR" ]; then
+            echo "patch.sh tidak ditemukan di dalam ZIP."
+            exit 1
+          fi
+
+          echo "Patch directory: $PATCH_DIR"
+
+          mkdir -p "$PATCH_DIR/input"
+          cp input/fuzzy.apk "$PATCH_DIR/input/fuzzy.apk"
+
+          chmod +x "$PATCH_DIR/patch.sh"
+
+          cd "$PATCH_DIR"
           ./patch.sh input/fuzzy.apk
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp out/DC_Version.apk "$GITHUB_WORKSPACE/out/DC_Version.apk"
+
 
       - name: Upload patched APK
         uses: actions/upload-artifact@v4
